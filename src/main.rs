@@ -6,21 +6,72 @@ use ratatui::{
     widgets::{Block, Paragraph},
     prelude::{Margin, Constraint, Layout, Direction},
 };
+use std::thread::{sleep, spawn};
+use std::time::Duration;
+use chrono::Utc;
+use std::sync::{Arc, Mutex};
+
+mod layouts;
+use layouts::{ResultsLayout, NotepadLayout, InputLayout};
 
 fn main() -> color_eyre::Result<()> {
     color_eyre::install()?;
     let terminal = ratatui::init();
-    let result = App::new().run(terminal);
+
+    // Create an Arc<Mutex<Vec<String>>> for shared logs
+    let logs = Arc::new(Mutex::new(Vec::<String>::new()));
+
+    // Clone the Arc for the thread
+    let logs_thread = Arc::clone(&logs);
+
+    // Spawn the logging thread, fake output to the logs every 3 seconds
+    let _handle = spawn(move || {
+        loop {
+            // Lock the mutex and push a new log entry
+            if let Ok(mut logs_locked) = logs_thread.lock() {
+                logs_locked.push("Fake output at ".to_string() + &Utc::now().to_string());
+            }
+            sleep(Duration::from_secs(1));
+        }
+    });
+
+    // Pass logs Arc or otherwise integrate as desired:
+    let result = App::new().run(terminal, logs);
     ratatui::restore();
     result
 }
 
+// Enum to represent which layout has focus
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum FocusedLayoutEnum {
+    Results,
+    Notepad,
+    Input,
+}
+
 /// The main application which holds the state and logic of the application.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct App {
     /// Is the application running?
     running: bool,
-    text: String,
+    /// Currently focused layout
+    focused_layout: FocusedLayoutEnum,
+    /// Layout components
+    results: ResultsLayout,
+    notepad: NotepadLayout,
+    input: InputLayout,
+}
+
+impl Default for App {
+    fn default() -> Self {
+        Self {
+            running: true,
+            focused_layout: FocusedLayoutEnum::Input, // Start with input focused
+            results: ResultsLayout::new(),
+            notepad: NotepadLayout::new(),
+            input: InputLayout::new(),
+        }
+    }
 }
 
 impl App {
@@ -30,41 +81,48 @@ impl App {
     }
 
     /// Run the application's main loop.
-    pub fn run(mut self, mut terminal: DefaultTerminal) -> color_eyre::Result<()> {
+    pub fn run(mut self, mut terminal: DefaultTerminal, logs: Arc<Mutex<Vec<String>>>) -> color_eyre::Result<()> {
         self.running = true;
         while self.running {
+            // Update logs from shared state
+            if let Ok(logs_locked) = logs.lock() {
+                self.results.update_logs(logs_locked.clone());
+            }
+
             terminal.draw(|frame| self.render(frame))?;
-            self.handle_crossterm_events()?;
+            
+            // Use poll with timeout to allow non-blocking updates
+            if event::poll(Duration::from_millis(100))? {
+                self.handle_crossterm_events()?;
+            }
         }
         Ok(())
     }
 
     /// Renders the user interface.
-    ///
-    /// This is where you add new widgets. See the following resources for more information:
-    ///
-    /// - <https://docs.rs/ratatui/latest/ratatui/widgets/index.html>
-    /// - <https://github.com/ratatui/ratatui/tree/main/ratatui-widgets/examples>
     fn render(&mut self, frame: &mut Frame) {
         let title = Line::from("Nex Shell")
             .bold()
             .blue()
             .centered();
-        let help_text = "Press `Esc`, `Ctrl-C` or `q` to stop running.";
+        let help_text = "Press `Tab` to switch focus, `Esc` or `Ctrl-C` to quit.";
         frame.render_widget(
-        Paragraph::new(help_text)
+            Paragraph::new(help_text)
                 .block(Block::bordered().title(title).border_style(Style::default().fg(Color::Blue)))
                 .centered(),
             frame.area(),
         );
+
         let layout = Layout::new(
             Direction::Vertical,
             [
-                Constraint::Percentage(80),
+                Constraint::Percentage(5),
+                Constraint::Percentage(75),
                 Constraint::Percentage(20),
             ],
         );
-        let layout_area = layout.split(frame.area().inner(Margin::new(2, 1)));
+        let [_, output_area, input_area] = layout.areas(frame.area().inner(Margin::new(2, 1)));
+        
         let output_layout = Layout::new(
             Direction::Horizontal,
             [
@@ -72,25 +130,37 @@ impl App {
                 Constraint::Percentage(30),
             ],
         );
-        let output_area = output_layout.split(layout_area[0]);
-        // Render the output area on the top of the screen
-        frame.render_widget(Paragraph::new("").
-            block(Block::bordered().title("Results")), output_area[0]);
-        frame.render_widget(Paragraph::new("").
-            block(Block::bordered().title("Notepad")), output_area[1]);
-        // Render the input area on the bottom of the screen
-        frame.render_widget(Paragraph::new(self.text.clone()).
-            block(Block::bordered().title("Input")), layout_area[1]);
+        let [results_area, notepad_area] = output_layout.areas(output_area);
+
+        // Render each layout with focus indication
+        self.results.render(
+            frame,
+            results_area,
+            self.focused_layout == FocusedLayoutEnum::Results,
+        );
+        self.notepad.render(
+            frame,
+            notepad_area,
+            self.focused_layout == FocusedLayoutEnum::Notepad,
+        );
+        self.input.render(
+            frame,
+            input_area,
+            self.focused_layout == FocusedLayoutEnum::Input,
+        );
     }
 
     /// Reads the crossterm events and updates the state of [`App`].
-    ///
-    /// If your application needs to perform work in between handling events, you can use the
-    /// [`event::poll`] function to check if there are any events available with a timeout.
     fn handle_crossterm_events(&mut self) -> color_eyre::Result<()> {
         match event::read()? {
-            // it's important to check KeyEventKind::Press to avoid handling key release events
-            Event::Key(key) if key.kind == KeyEventKind::Press => self.on_key_event(key),
+            Event::Key(key) if key.kind == KeyEventKind::Press => {
+                // First, handle global navigation events
+                if self.handle_navigation(key) {
+                    return Ok(());
+                }
+                // Then delegate to the focused layout
+                self.handle_focused_layout_event(key);
+            }
             Event::Mouse(_) => {}
             Event::Resize(_, _) => {}
             _ => {}
@@ -98,22 +168,42 @@ impl App {
         Ok(())
     }
 
-    /// Handles the key events and updates the state of [`App`].
-    fn on_key_event(&mut self, key: KeyEvent) {
+    /// Handle navigation between layouts (global events)
+    fn handle_navigation(&mut self, key: KeyEvent) -> bool {
         match (key.modifiers, key.code) {
-            (_, KeyCode::Esc | KeyCode::Char('q'))
-            | (KeyModifiers::CONTROL, KeyCode::Char('c') | KeyCode::Char('C')) => self.quit(),
-            // Add other key handlers here.
-            (_, KeyCode::Char(c)) => {
-                self.text.push(c);
+            (_, KeyCode::Esc) => {
+                self.quit();
+                true
             }
-            (_, KeyCode::Backspace) => {
-                self.text.pop();
+            (KeyModifiers::CONTROL, KeyCode::Char('c') | KeyCode::Char('C')) => {
+                self.quit();
+                true
             }
-            (_, KeyCode::Enter) => {
-                self.text.push('\n');
+            (_, KeyCode::Tab) => {
+                // Cycle through layouts
+                self.focused_layout = match self.focused_layout {
+                    FocusedLayoutEnum::Results => FocusedLayoutEnum::Notepad,
+                    FocusedLayoutEnum::Notepad => FocusedLayoutEnum::Input,
+                    FocusedLayoutEnum::Input => FocusedLayoutEnum::Results,
+                };
+                true
             }
-            (_, _) => {}
+            _ => false,
+        }
+    }
+
+    /// Delegate key events to the currently focused layout
+    fn handle_focused_layout_event(&mut self, key: KeyEvent) {
+        match self.focused_layout {
+            FocusedLayoutEnum::Results => {
+                self.results.handle_key_event(key);
+            }
+            FocusedLayoutEnum::Notepad => {
+                self.notepad.handle_key_event(key);
+            }
+            FocusedLayoutEnum::Input => {
+                self.input.handle_key_event(key);
+            }
         }
     }
 
