@@ -1,7 +1,7 @@
 mod app;
 mod example;
 mod nexshell;
-mod nix_events;
+mod nexevents;
 mod render;
 mod state;
 

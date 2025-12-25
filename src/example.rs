@@ -5,14 +5,14 @@ use chrono::Utc;
 use std::io::{BufRead, BufReader};
 use std::process::{Command, Stdio};
 
-use crate::nix_events::{NixCommand, NixEvent};
+use crate::nexevents::{NexCommand, NexEvent};
 
 pub struct ProcessHandle;
 
 impl ProcessHandle {
     pub fn spawn(
-        event_tx: Sender<NixEvent>,
-        command_rx: Receiver<NixCommand>,
+        event_tx: Sender<NexEvent>,
+        command_rx: Receiver<NexCommand>,
     ) -> Result<Self, Box<dyn std::error::Error>> {
         let mut child = Command::new("stdbuf")
             .arg("-oL")
@@ -30,11 +30,11 @@ impl ProcessHandle {
             for line in reader.lines() {
                 match line {
                     Ok(s) => {
-                        log_tx.send(NixEvent::OutputLine(s)).ok();
+                        log_tx.send(NexEvent::OutputLine(s)).ok();
                     }
                     Err(e) => {
                         log_tx
-                            .send(NixEvent::OutputLine(format!("Error: {e}")))
+                            .send(NexEvent::OutputLine(format!("Error: {e}")))
                             .ok();
                         break;
                     }
@@ -46,21 +46,21 @@ impl ProcessHandle {
         thread::spawn(move || {
             for command in command_rx {
                 match command {
-                    NixCommand::WriteLine(input) => {
+                    NexCommand::WriteLine(input) => {
                         event_tx
-                            .send(NixEvent::OutputLine(
+                            .send(NexEvent::OutputLine(
                                 input + " -> Received at " + &Utc::now().to_string(),
                             ))
                             .ok();
                     }
-                    NixCommand::Kill => {
+                    NexCommand::Kill => {
                         if let Err(e) = child.kill() {
                             event_tx
-                                .send(NixEvent::OutputLine(format!("Error in killing process: {e}")))
+                                .send(NexEvent::OutputLine(format!("Error in killing process: {e}")))
                                 .ok();
                         } else {
                             event_tx
-                                .send(NixEvent::OutputLine(
+                                .send(NexEvent::OutputLine(
                                     "Command killed by user".to_string(),
                                 ))
                                 .ok();

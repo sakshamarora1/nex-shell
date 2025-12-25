@@ -1,5 +1,5 @@
 use crate::app::{App, render};
-use crate::nix_events::{NixCommand, NixEvent};
+use crate::nexevents::{NexCommand, NexEvent};
 
 use std::sync::mpsc;
 use std::sync::mpsc::{Receiver, Sender};
@@ -35,14 +35,14 @@ impl NexShell {
 }
 
 pub struct Runtime {
-    event_rx: Receiver<NixEvent>,
-    command_tx: Sender<NixCommand>,
+    event_rx: Receiver<NexEvent>,
+    command_tx: Sender<NexCommand>,
 }
 
 impl Runtime {
     pub fn new() -> Self {
-        let (event_tx, event_rx) = mpsc::channel::<NixEvent>();
-        let (command_tx, command_rx) = mpsc::channel::<NixCommand>();
+        let (event_tx, event_rx) = mpsc::channel::<NexEvent>();
+        let (command_tx, command_rx) = mpsc::channel::<NexCommand>();
 
         ProcessHandle::spawn(event_tx.clone(), command_rx).unwrap();
 
@@ -51,12 +51,12 @@ impl Runtime {
             loop {
                 if event::poll(Duration::from_millis(200)).unwrap() {
                     if let CrosstermEvent::Key(key) = event::read().unwrap() {
-                        if event_tx.send(NixEvent::Key(key)).is_err() {
+                        if event_tx.send(NexEvent::Key(key)).is_err() {
                             break;
                         }
                     }
                 }
-                event_tx.send(NixEvent::Tick).ok();
+                event_tx.send(NexEvent::Tick).ok();
             }
         });
 
@@ -66,7 +66,7 @@ impl Runtime {
         }
     }
 
-    pub fn send_command(&self, command: NixCommand) {
+    pub fn send_command(&self, command: NexCommand) {
         self.command_tx.send(command).unwrap();
     }
 }

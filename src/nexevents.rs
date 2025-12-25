@@ -1,13 +1,13 @@
 use crossterm::event::KeyEvent;
 
-pub enum NixEvent {
+pub enum NexEvent {
     Tick,
     Key(KeyEvent),
     OutputLine(String),
 }
 
 #[derive(Debug)]
-pub enum NixCommand {
+pub enum NexCommand {
     WriteLine(String),
     Kill,
 }

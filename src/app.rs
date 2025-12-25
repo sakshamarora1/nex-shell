@@ -9,7 +9,7 @@ use ratatui::{
 };
 
 use crate::nexshell::Runtime;
-use crate::nix_events::{NixCommand, NixEvent};
+use crate::nexevents::{NexCommand, NexEvent};
 use crate::render::{render_input, render_results};
 use crate::state::{Coordinates, CursorState, ScrollState};
 
@@ -60,12 +60,12 @@ impl App {
         Self::default()
     }
 
-    pub fn update(&mut self, event: NixEvent, runtime: &Runtime) {
+    pub fn update(&mut self, event: NexEvent, runtime: &Runtime) {
         match event {
-            NixEvent::Key(key) => {
+            NexEvent::Key(key) => {
                 self.handle_crossterm_events(key, runtime);
             }
-            NixEvent::OutputLine(line) => {
+            NexEvent::OutputLine(line) => {
                 self.results.push(line);
             }
             _ => {}
@@ -137,7 +137,7 @@ impl App {
                 self.scrolls.results = 0;
             }
             (KeyModifiers::CONTROL, KeyCode::Char('Z') | KeyCode::Char('z')) => {
-                runtime.send_command(NixCommand::Kill);
+                runtime.send_command(NexCommand::Kill);
             }
             _ => (), // Event not handled
         }
@@ -170,7 +170,7 @@ impl App {
             }
             (_, KeyCode::Enter) => {
                 if layout == FocusedLayout::Input {
-                    runtime.send_command(NixCommand::WriteLine(content.join(" ")));
+                    runtime.send_command(NexCommand::WriteLine(content.join(" ")));
                     *content = vec![String::from("")];
                     cursor_idx.x = 0;
                     cursor_idx.y = 0;
