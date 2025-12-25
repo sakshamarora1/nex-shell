@@ -12,4 +12,4 @@ TODOS:
 1. Look into Stateful widget instead of using traits for reusibility? and removing .clone(s) -> Removed delegating state handling and mutation based on layouts, single App with multi render functions - DONE
 2. Add scrollbar functionality
 3. Fix multiline deleting edge case
-4. Stream input to output pane, and replaceable thread function without any changes to the core -> Move into a runtme object for cleaner code
+4. Stream input to output pane, and replaceable thread function without any changes to the core -> Move into a runtme object for cleaner code - DONE

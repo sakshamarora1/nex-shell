@@ -8,10 +8,10 @@ use ratatui::{
     widgets::{Block, Paragraph},
 };
 
+use crate::nexshell::Runtime;
 use crate::nix_events::{NixCommand, NixEvent};
 use crate::render::{render_input, render_results};
 use crate::state::{Coordinates, CursorState, ScrollState};
-use std::sync::mpsc::Sender;
 
 // Enum to represent which layout has focus
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -35,8 +35,6 @@ pub struct App {
     // Cursor positions
     pub cursors: CursorState,
     pub scrolls: ScrollState,
-    // Exit process flag
-    pub nix_command_tx: Option<Sender<NixCommand>>,
 }
 
 impl Default for App {
@@ -52,7 +50,6 @@ impl Default for App {
                 input: Coordinates { x: 0, y: 0 },
             },
             scrolls: ScrollState { results: 0 },
-            nix_command_tx: Option::<Sender<NixCommand>>::None,
         }
     }
 }
@@ -63,11 +60,10 @@ impl App {
         Self::default()
     }
 
-    pub fn update(&mut self, event: NixEvent, command: Sender<NixCommand>) {
+    pub fn update(&mut self, event: NixEvent, runtime: &Runtime) {
         match event {
             NixEvent::Key(key) => {
-                self.handle_crossterm_events(key);
-                self.nix_command_tx = Some(command);
+                self.handle_crossterm_events(key, runtime);
             }
             NixEvent::OutputLine(line) => {
                 self.results.push(line);
@@ -77,13 +73,13 @@ impl App {
     }
 
     // Reads the crossterm events and updates the state of [`App`].
-    fn handle_crossterm_events(&mut self, key: KeyEvent) {
+    fn handle_crossterm_events(&mut self, key: KeyEvent, runtime: &Runtime) {
         // First, handle global navigation events
         if self.handle_navigation(key) {
             return;
         }
         // Then delegate to the focused layout
-        self.handle_focused_layout_event(key);
+        self.handle_focused_layout_event(key, runtime);
     }
 
     // Handle navigation between layouts (global events)
@@ -111,15 +107,15 @@ impl App {
     }
 
     // Delegate key events to the currently focused layout handler
-    fn handle_focused_layout_event(&mut self, key: KeyEvent) {
+    fn handle_focused_layout_event(&mut self, key: KeyEvent, runtime: &Runtime) {
         match self.focused_layout {
-            FocusedLayout::Results => self.handle_results_key(key),
-            FocusedLayout::Notepad => self.handle_input_key(key, FocusedLayout::Notepad),
-            FocusedLayout::Input => self.handle_input_key(key, FocusedLayout::Input),
+            FocusedLayout::Results => self.handle_results_key(key, runtime),
+            FocusedLayout::Notepad => self.handle_input_key(key, FocusedLayout::Notepad, runtime),
+            FocusedLayout::Input => self.handle_input_key(key, FocusedLayout::Input, runtime),
         }
     }
 
-    fn handle_results_key(&mut self, key: KeyEvent) {
+    fn handle_results_key(&mut self, key: KeyEvent, runtime: &Runtime) {
         match (key.modifiers, key.code) {
             (KeyModifiers::NONE, KeyCode::Up) => {
                 if self.scrolls.results > 0 {
@@ -141,17 +137,13 @@ impl App {
                 self.scrolls.results = 0;
             }
             (KeyModifiers::CONTROL, KeyCode::Char('Z') | KeyCode::Char('z')) => {
-                self.nix_command_tx
-                    .as_ref()
-                    .unwrap()
-                    .send(NixCommand::Kill)
-                    .ok();
+                runtime.send_command(NixCommand::Kill);
             }
             _ => (), // Event not handled
         }
     }
 
-    fn handle_input_key(&mut self, key: KeyEvent, layout: FocusedLayout) {
+    fn handle_input_key(&mut self, key: KeyEvent, layout: FocusedLayout, runtime: &Runtime) {
         let (cursor_idx, content) = match layout {
             FocusedLayout::Notepad => (&mut self.cursors.notepad, &mut self.notepad),
             FocusedLayout::Input => (&mut self.cursors.input, &mut self.input),
@@ -178,11 +170,7 @@ impl App {
             }
             (_, KeyCode::Enter) => {
                 if layout == FocusedLayout::Input {
-                    self.nix_command_tx
-                        .as_ref()
-                        .unwrap()
-                        .send(NixCommand::WriteLine(content.join(" ")))
-                        .ok();
+                    runtime.send_command(NixCommand::WriteLine(content.join(" ")));
                     *content = vec![String::from("")];
                     cursor_idx.x = 0;
                     cursor_idx.y = 0;
