@@ -8,9 +8,10 @@ use ratatui::{
     widgets::{Block, Paragraph},
 };
 
-use crate::state::{Coordinates, CursorState, ScrollState};
+use crate::nix_events::{NixCommand, NixEvent};
 use crate::render::{render_input, render_results};
-use crate::nix_events::NixEvent;
+use crate::state::{Coordinates, CursorState, ScrollState};
+use std::sync::mpsc::Sender;
 
 // Enum to represent which layout has focus
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -34,6 +35,8 @@ pub struct App {
     // Cursor positions
     pub cursors: CursorState,
     pub scrolls: ScrollState,
+    // Exit process flag
+    pub nix_command_tx: Option<Sender<NixCommand>>,
 }
 
 impl Default for App {
@@ -49,6 +52,7 @@ impl Default for App {
                 input: Coordinates { x: 0, y: 0 },
             },
             scrolls: ScrollState { results: 0 },
+            nix_command_tx: Option::<Sender<NixCommand>>::None,
         }
     }
 }
@@ -59,10 +63,11 @@ impl App {
         Self::default()
     }
 
-    pub fn update(&mut self, event: NixEvent) {
+    pub fn update(&mut self, event: NixEvent, command: Sender<NixCommand>) {
         match event {
             NixEvent::Key(key) => {
                 self.handle_crossterm_events(key);
+                self.nix_command_tx = Some(command);
             }
             NixEvent::OutputLine(line) => {
                 self.results.push(line);
@@ -132,9 +137,15 @@ impl App {
                 self.scrolls.results = self.results.len() - 1;
             }
             (KeyModifiers::CONTROL, KeyCode::Char('D') | KeyCode::Char('d')) => {
-                println!("Logs: {:?}", self.results);
                 self.results = vec![];
                 self.scrolls.results = 0;
+            }
+            (KeyModifiers::CONTROL, KeyCode::Char('Z') | KeyCode::Char('z')) => {
+                self.nix_command_tx
+                    .as_ref()
+                    .unwrap()
+                    .send(NixCommand::Kill)
+                    .ok();
             }
             _ => (), // Event not handled
         }
@@ -166,9 +177,20 @@ impl App {
                 }
             }
             (_, KeyCode::Enter) => {
-                cursor_idx.y += 1;
-                content.insert(cursor_idx.y, String::from(""));
-                cursor_idx.x = 0;
+                if layout == FocusedLayout::Input {
+                    self.nix_command_tx
+                        .as_ref()
+                        .unwrap()
+                        .send(NixCommand::WriteLine(content.join(" ")))
+                        .ok();
+                    *content = vec![String::from("")];
+                    cursor_idx.x = 0;
+                    cursor_idx.y = 0;
+                } else {
+                    cursor_idx.y += 1;
+                    content.insert(cursor_idx.y, String::from(""));
+                    cursor_idx.x = 0;
+                }
             }
             (_, KeyCode::Left) => {
                 if cursor_idx.x > 0 {

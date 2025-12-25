@@ -5,3 +5,9 @@ pub enum NixEvent {
     Key(KeyEvent),
     OutputLine(String),
 }
+
+#[derive(Debug)]
+pub enum NixCommand {
+    WriteLine(String),
+    Kill,
+}
