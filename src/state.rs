@@ -12,6 +12,9 @@ pub struct CursorState {
 }
 
 #[derive(Debug, Default)]
-pub struct ScrollState {
+pub struct NavigationState {
     pub results: usize,
+    // pub notepad: usize,
+    // pub input: usize,
+    pub navigation: usize,
 }

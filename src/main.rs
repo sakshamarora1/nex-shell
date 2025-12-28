@@ -6,9 +6,11 @@ mod render;
 mod state;
 
 use nexshell::NexShell;
+use example::ProcessHandle;
 
 fn main() {
     _ = color_eyre::install();
-    let mut nexshell = NexShell::new();
+    let process_handle = ProcessHandle::new();
+    let mut nexshell = NexShell::new(process_handle);
     nexshell.run();
 }

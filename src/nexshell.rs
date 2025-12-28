@@ -16,10 +16,10 @@ pub struct NexShell {
 }
 
 impl NexShell {
-    pub fn new() -> Self {
+    pub fn new(process_handle: ProcessHandle) -> Self {
         Self {
             app: App::new(),
-            runtime: Runtime::new(),
+            runtime: Runtime::new(process_handle),
         }
     }
 
@@ -40,11 +40,11 @@ pub struct Runtime {
 }
 
 impl Runtime {
-    pub fn new() -> Self {
+    pub fn new(process_handle: ProcessHandle) -> Self {
         let (event_tx, event_rx) = mpsc::channel::<NexEvent>();
         let (command_tx, command_rx) = mpsc::channel::<NexCommand>();
 
-        ProcessHandle::spawn(event_tx.clone(), command_rx).unwrap();
+        process_handle.spawn(event_tx.clone(), command_rx).unwrap();
 
         // Crossterm input listener
         thread::spawn(move || {

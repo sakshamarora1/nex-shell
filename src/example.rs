@@ -10,7 +10,12 @@ use crate::nexevents::{NexCommand, NexEvent};
 pub struct ProcessHandle;
 
 impl ProcessHandle {
+    pub fn new() -> Self {
+        Self
+    }
+
     pub fn spawn(
+        &self,
         event_tx: Sender<NexEvent>,
         command_rx: Receiver<NexCommand>,
     ) -> Result<Self, Box<dyn std::error::Error>> {

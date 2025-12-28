@@ -13,3 +13,11 @@ TODOS:
 2. Add scrollbar functionality
 3. Fix multiline deleting edge case
 4. Stream input to output pane, and replaceable thread function without any changes to the core -> Move into a runtme object for cleaner code - DONE
+
+26.12.2026
+1. Refactor layouts to support easily adding new layouts
+2. Add multiple panes support with local session management - Done
+3. Build small fake responder instead of default output buffering and make it session isolated
+
+28.12.2026
+1. Session based CRUD functionality (using filesystem?)
