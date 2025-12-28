@@ -5,16 +5,9 @@ pub struct Coordinates {
     pub y: usize,
 }
 
-#[derive(Debug, Default)]
-pub struct CursorState {
-    pub notepad: Coordinates,
-    pub input: Coordinates,
-}
-
-#[derive(Debug, Default)]
-pub struct NavigationState {
-    pub results: usize,
-    // pub notepad: usize,
-    // pub input: usize,
-    pub navigation: usize,
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FocusedLayout {
+    Results,
+    Notepad,
+    Input,
 }

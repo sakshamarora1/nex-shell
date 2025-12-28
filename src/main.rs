@@ -4,6 +4,9 @@ mod nexshell;
 mod nexevents;
 mod render;
 mod state;
+mod session;
+mod input;
+mod results;
 
 use nexshell::NexShell;
 use example::ProcessHandle;
