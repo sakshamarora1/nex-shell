@@ -7,7 +7,7 @@ use ratatui::{
     widgets::{Block, Paragraph, Wrap},
 };
 
-use crate::nexevents::NexCommand;
+use crate::nexevents::NexEvent;
 use crate::nexshell::Runtime;
 
 pub struct ResultState {
@@ -137,6 +137,6 @@ impl Results {
     }
 
     fn stop(&mut self, runtime: &Runtime) {
-        runtime.send_command(NexCommand::Kill);
+        runtime.emit(NexEvent::Kill);
     }
 }

@@ -10,8 +10,7 @@ use ratatui::{
 
 use crate::nexevents::NexEvent;
 use crate::nexshell::Runtime;
-use crate::session::Session;
-use crate::state::FocusedLayout;
+use crate::session::{Session, AiChat};
 
 // The main application which holds the state and logic of the application.
 pub struct App {
@@ -20,14 +19,17 @@ pub struct App {
     // Sessions
     pub sessions: Vec<Session>,
     pub active_session_id: usize,
+    
 }
 
 impl Default for App {
     fn default() -> Self {
-        let session = Session::default();
         Self {
             running: true,
-            sessions: vec![session],
+            sessions: vec![Session {
+                title: "Session 1".to_string(),
+                ui: Box::new(AiChat::default()),
+            }],
             active_session_id: 0,
         }
     }
@@ -44,24 +46,25 @@ impl App {
     }
 
     pub fn create_session(&mut self) {
-        self.sessions.push(Session::new(format!(
-            "Session {}",
-            self.get_total_sessions() + 1
-        )));
+        self.sessions.push(Session {
+            title: format!(
+                "Session {}",
+                self.get_total_sessions() + 1
+            ),
+            ui: Box::new(AiChat::default()),
+        });
         self.active_session_id = self.get_total_sessions() - 1;
     }
 
     pub fn update(&mut self, event: NexEvent, runtime: &Runtime) {
+        let session = &mut self.sessions[self.active_session_id];
         match event {
             NexEvent::Key(key) => {
                 self.handle_crossterm_events(key, runtime);
             }
-            NexEvent::OutputLine(line) => {
-                // Create a new result based on the session kind and it should not be in the App
-                // it should live in the Session, but for now we will just create a new result here
-                self.sessions[self.active_session_id].results.push(line);
+            event => {
+                session.ui.handle_event(event, runtime);
             }
-            _ => {}
         }
     }
 
@@ -72,7 +75,7 @@ impl App {
             return;
         }
         // Then delegate to the focused layout
-        self.sessions[self.active_session_id].handle_key(key, runtime);
+        self.sessions[self.active_session_id].ui.handle_key(key, runtime);
     }
 
     // Handle navigation between layouts (global events)
@@ -124,17 +127,15 @@ pub fn render(app: &App, frame: &mut Frame) {
         .collect::<Vec<_>>();
     let help_text = "Press `Tab` to switch focus, `Shift` + `<`/`>` to navigate tabs, `Esc` or `Ctrl-C` to quit.";
 
-    let layout = Layout::new(
+    let nexshell_layout = Layout::new(
         Direction::Vertical,
         [
             Constraint::Length(2),
             Constraint::Length(3),
-            Constraint::Fill(6),
             Constraint::Fill(1),
         ],
     );
-    let [help_area, header_area, upper_area, input_area] = layout.areas(frame.area());
-
+    let [help_area, header_area, main_layout] = nexshell_layout.areas(frame.area());
     frame.render_widget(
         Paragraph::new(help_text)
             .block(
@@ -173,30 +174,5 @@ pub fn render(app: &App, frame: &mut Frame) {
             *area,
         );
     }
-
-    let output_layout = Layout::new(
-        Direction::Horizontal,
-        [Constraint::Fill(7), Constraint::Fill(3)],
-    );
-    let [results_area, notepad_area] = output_layout.areas(upper_area);
-
-    let active_session = &app.sessions[app.active_session_id];
-    // Render each layout with focus indication
-    active_session.results.render(
-        frame,
-        results_area,
-        active_session.focused_layout == FocusedLayout::Results,
-    );
-    active_session.notepad.render(
-        frame,
-        notepad_area,
-        active_session.focused_layout == FocusedLayout::Notepad,
-        "Notepad",
-    );
-    active_session.input.render(
-        frame,
-        input_area,
-        active_session.focused_layout == FocusedLayout::Input,
-        "Input",
-    );
+    app.sessions[app.active_session_id].ui.render(frame, main_layout);
 }

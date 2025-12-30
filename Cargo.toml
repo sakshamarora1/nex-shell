@@ -11,6 +11,9 @@ crossterm = "0.28.1"
 ratatui = "0.29.0"
 color-eyre = "0.6.3"
 chrono = "0.4.42"
+serde = "1.0.228"
+reqwest = { version = "0.12.28", features = ["json", "blocking"] }
+serde_json = "1.0.148"
 
 # Read the optimization guideline for more details: https://ratatui.rs/recipes/apps/release-your-app/#optimizations
 [profile.release]

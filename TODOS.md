@@ -14,11 +14,15 @@ TODOS:
 3. Fix multiline deleting edge case
 4. Stream input to output pane, and replaceable thread function without any changes to the core -> Move into a runtme object for cleaner code - DONE
 
-26.12.2026
+26.12.2025
 1. Refactor layouts to support easily adding new layouts - DONE
 2. Add multiple panes support with local session management - DONE
 3. Build small fake responder instead of default output buffering and make it session isolated
 
-28.12.2026
+28.12.2025
 1. Session based CRUD functionality (using filesystem?)
 2. Implement popup for renaming the tab and for navigating mutiple results
+3. Add internal event catching mechanism for keys and supporting adhoc panels like Popups, etc.
+
+29.12.2025
+1. 

@@ -4,10 +4,7 @@ pub enum NexEvent {
     Tick,
     Key(KeyEvent),
     OutputLine(String),
-}
-
-#[derive(Debug)]
-pub enum NexCommand {
-    WriteLine(String),
+    Command(String),
+    Execute(String),
     Kill,
 }

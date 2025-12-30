@@ -7,7 +7,7 @@ use ratatui::{
     widgets::{Block, Paragraph, Wrap},
 };
 
-use crate::nexevents::NexCommand;
+use crate::nexevents::NexEvent;
 use crate::nexshell::Runtime;
 use crate::state::Coordinates;
 
@@ -135,8 +135,9 @@ impl Input for InputState {
     }
 
     fn custom_key_handler(&mut self, key: KeyEvent, runtime: Option<&Runtime>) {
-        if key.code == KeyCode::Enter {
-            runtime.unwrap().send_command(NexCommand::WriteLine(self.content.join(" ")));
+        let input = self.content.join(" ");
+        if key.code == KeyCode::Enter && !input.is_empty() {
+            runtime.unwrap().emit(NexEvent::Command(input));
             self.content = vec![String::from("")];
             self.cursor.x = 0;
             self.cursor.y = 0;
@@ -172,7 +173,6 @@ impl Input for NotepadState {
         let content = &mut state.content;
         let cursor = &mut state.cursor;
         if key.code == KeyCode::Enter {
-            runtime.unwrap().send_command(NexCommand::WriteLine(content.join(" ")));
             cursor.y += 1;
             content.insert(cursor.y, String::from(""));
             cursor.x = 0;
