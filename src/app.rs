@@ -1,16 +1,8 @@
+use nex_shell_core::{NexEvent, Runtime};
+use nex_shell_core::session::Session;
+use nex_shell_adapters::AiChat;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-
-use ratatui::{
-    Frame,
-    prelude::{Constraint, Direction, Layout},
-    style::{Color, Style, Stylize},
-    text::Line,
-    widgets::{Block, Paragraph},
-};
-
-use crate::nexevents::NexEvent;
-use crate::nexshell::Runtime;
-use crate::session::{Session, AiChat};
+use ratatui::{Frame, prelude::{Constraint, Direction, Layout}, style::{Color, Style, Stylize}, text::Line, widgets::{Block, Paragraph}};
 
 // The main application which holds the state and logic of the application.
 pub struct App {

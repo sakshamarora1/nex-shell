@@ -1,32 +1,34 @@
-use crate::state::FocusedLayout;
-use crate::nexshell::Runtime;
+use nex_shell_core::{FocusedLayout, Runtime, NexEvent};
+use nex_shell_core::session::Adapter;
 use crossterm::event::{KeyEvent, KeyCode, KeyModifiers};
-use crate::results::{Renderable, Results};
-use crate::input::{Input, InputState, NotepadState};
-use crate::nexevents::NexEvent;
+use crate::ai_chat::results::{Renderable, Results};
+use crate::ai_chat::input::{Input, InputState, NotepadState};
 
 use chrono::Utc;
+use ratatui::{Frame, prelude::{Constraint, Direction, Layout}, prelude::Rect};
+use serde_json::json;
+use reqwest::blocking::Client;
 
-use crate::example::query_ai;
+pub fn query_ai(prompt: &str) -> reqwest::blocking::Response {
+    let client = Client::new();
 
-use ratatui::{
-    Frame,
-    prelude::{Constraint, Direction, Layout},
-    prelude::Rect,
-};
+    let body = json!({
+        "model": "gemma3:1b",
+        "messages": [
+            { "role": "user", "content": prompt }
+        ],
+        "stream": false
+    });
 
-pub struct Session {
-    pub title: String,
-    pub ui: Box<dyn Adapter>,
+    let res = client
+        .post("http://localhost:11434/api/chat")
+        .json(&body)
+        .send()
+        .unwrap();
+    res
 }
 
-pub trait Adapter {
-    fn handle_key(&mut self, event: KeyEvent, runtime: &Runtime);
-    fn render(&self, frame: &mut Frame, area: Rect);
-    fn handle_event(&mut self, event: NexEvent, runtime: &Runtime);
-}
 
-// TODO: Move to a separate module
 pub struct AiChat {
     // Currently focused layout
     pub focused_layout: FocusedLayout,

@@ -1,16 +1,6 @@
+use nex_shell_core::{NexEvent, Runtime, Coordinates};
 use crossterm::event::{KeyCode, KeyEvent};
-use ratatui::{
-    Frame,
-    prelude::{Position, Rect},
-    style::{Color, Style},
-    text::{Line, Text},
-    widgets::{Block, Paragraph, Wrap},
-};
-
-use crate::nexevents::NexEvent;
-use crate::nexshell::Runtime;
-use crate::state::Coordinates;
-
+use ratatui::{Frame, prelude::{Position, Rect}, style::{Color, Style}, text::{Line, Text}, widgets::{Block, Paragraph, Wrap}};
 
 pub struct InputState {
     pub content: Vec<String>,

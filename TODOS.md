@@ -23,6 +23,3 @@ TODOS:
 1. Session based CRUD functionality (using filesystem?)
 2. Implement popup for renaming the tab and for navigating mutiple results
 3. Add internal event catching mechanism for keys and supporting adhoc panels like Popups, etc.
-
-29.12.2025
-1. 

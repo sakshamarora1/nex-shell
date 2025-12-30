@@ -1,6 +1,6 @@
 # nex-shell
 
-A RataTui based shell.
+A RataTui based shell host runtime.
 
 ## License
 

@@ -1,14 +1,6 @@
+use nex_shell_core::{NexEvent, Runtime};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use ratatui::{
-    Frame,
-    prelude::Rect,
-    style::{Color, Style},
-    text::{Line},
-    widgets::{Block, Paragraph, Wrap},
-};
-
-use crate::nexevents::NexEvent;
-use crate::nexshell::Runtime;
+use ratatui::{Frame, prelude::Rect, style::{Color, Style}, text::Line, widgets::{Block, Paragraph, Wrap}};
 
 pub struct ResultState {
     pub lines: Vec<String>,
