@@ -1,165 +1,67 @@
-use nex_shell_core::{NexEvent, Runtime, Coordinates};
 use crossterm::event::{KeyCode, KeyEvent};
-use ratatui::{Frame, prelude::{Position, Rect}, style::{Color, Style}, text::{Line, Text}, widgets::{Block, Paragraph, Wrap}};
+use nex_shell_core::{Coordinates, NexEvent, Runtime};
+use nex_shell_core::input::{Input, State};
 
 pub struct InputState {
-    pub content: Vec<String>,
-    pub cursor: Coordinates,
-}
-
-pub trait Input {
-    fn new() -> Self where Self: Sized {
-        unimplemented!()
-    }
-
-    fn get_state(&mut self) -> &mut InputState;
-    fn get_content(&self) -> &Vec<String>;
-    fn get_cursor(&self) -> &Coordinates;
-
-    fn handle_key(&mut self, key: KeyEvent, runtime: Option<&Runtime>) {
-        let state = self.get_state();
-        let content = &mut state.content;
-        let cursor = &mut state.cursor;
-        match (key.modifiers, key.code) {
-            (_, KeyCode::Char(c)) => {
-                if cursor.x == content[cursor.y].len() {
-                    content[cursor.y].push(c);
-                } else {
-                    content[cursor.y].insert(cursor.x, c);
-                }
-                cursor.x += 1;
-            }
-            (_, KeyCode::Backspace) => {
-                if cursor.x > 0 {
-                    content[cursor.y].remove(cursor.x - 1);
-                    cursor.x -= 1;
-                } else if cursor.y > 0 {
-                    cursor.y -= 1;
-                    content.remove(cursor.y);
-                    cursor.x = content[cursor.y].len();
-                }
-            }
-            (_, KeyCode::Left) => {
-                if cursor.x > 0 {
-                    cursor.x -= 1;
-                }
-            }
-            (_, KeyCode::Right) => {
-                if cursor.x < content[cursor.y].len() {
-                    cursor.x += 1;
-                }
-            }
-            (_, KeyCode::Up) => {
-                if cursor.y > 0 {
-                    cursor.y -= 1;
-                }
-                cursor.x = cursor.x.min(content[cursor.y].len());
-            }
-            (_, KeyCode::Down) => {
-                if cursor.y < content.len() - 1 {
-                    cursor.y += 1;
-                }
-                cursor.x = cursor.x.min(content[cursor.y].len());
-            }
-            _ => (),
-        }
-        self.custom_key_handler(key, runtime);
-    }
-
-    fn custom_key_handler(&mut self, key: KeyEvent, runtime: Option<&Runtime>);
-
-    fn render(
-        &self,
-        frame: &mut Frame,
-        area: Rect,
-        is_focused: bool,
-        title: &str,
-    ) {
-        let content = self.get_content();
-        let cursor = self.get_cursor();
-        let border_style = if is_focused {
-            Style::default().fg(Color::Yellow)
-        } else {
-            Style::default().fg(Color::White)
-        };
-
-        frame.render_widget(
-            Paragraph::new(Text::from(
-                content
-                    .iter()
-                    .map(|line| Line::from(line.clone()))
-                    .collect::<Vec<Line>>(),
-            ))
-            .wrap(Wrap { trim: false })
-            .block(Block::bordered().title(title).border_style(border_style)),
-            area,
-        );
-
-        if is_focused {
-            frame.set_cursor_position(Position::new(
-                area.x + cursor.x as u16 + 1,
-                area.y + cursor.y as u16 + 1,
-            ));
-        }
-    }
+    pub state: State,
 }
 
 impl Input for InputState {
     fn new() -> Self {
         Self {
-            content: vec![String::from("")],
-            cursor: Coordinates { x: 0, y: 0 },
+            state: State {
+                content: vec![String::from("")],
+                cursor: Coordinates { x: 0, y: 0 },
+                title: "Input".to_string(),
+            },
         }
     }
 
-    fn get_state(&mut self) -> &mut Self {
-        self
+    fn get_state(&self) -> &State {
+        &self.state
     }
 
-    fn get_content(&self) -> &Vec<String> {
-        &self.content
+    fn get_mut_state(&mut self) -> &mut State {
+        &mut self.state
     }
 
-    fn get_cursor(&self) -> &Coordinates {
-        &self.cursor
-    }
-
-    fn custom_key_handler(&mut self, key: KeyEvent, runtime: Option<&Runtime>) {
-        let input = self.content.join(" ");
+    fn custom_key_handler(&mut self, key: KeyEvent, runtime: &Runtime) {
+        let input = self.state.content.join(" ");
         if key.code == KeyCode::Enter && !input.is_empty() {
-            runtime.unwrap().emit(NexEvent::Command(input));
-            self.content = vec![String::from("")];
-            self.cursor.x = 0;
-            self.cursor.y = 0;
+            runtime.emit(NexEvent::Command(input));
+            self.state.content = vec![String::from("")];
+            self.state.cursor.x = 0;
+            self.state.cursor.y = 0;
         }
     }
 }
 
 pub struct NotepadState {
-    pub state: InputState,
+    pub state: State,
 }
+
 
 impl Input for NotepadState {
     fn new() -> Self {
         Self {
-            state: InputState::new(),
+            state: State {
+                content: vec![String::from("")],
+                cursor: Coordinates { x: 0, y: 0 },
+                title: "Notepad".to_string(),
+            },
         }
     }
 
-    fn get_state(&mut self) -> &mut InputState {
+    fn get_state(&self) -> &State {
+        &self.state
+    }
+
+    fn get_mut_state(&mut self) -> &mut State {
         &mut self.state
     }
 
-    fn get_content(&self) -> &Vec<String> {
-        &self.state.content
-    }
-
-    fn get_cursor(&self) -> &Coordinates {
-        &self.state.cursor
-    }
-
-    fn custom_key_handler(&mut self, key: KeyEvent, runtime: Option<&Runtime>) {
-        let state = self.get_state();
+    fn custom_key_handler(&mut self, key: KeyEvent, _: &Runtime) {
+        let state = self.get_mut_state();
         let content = &mut state.content;
         let cursor = &mut state.cursor;
         if key.code == KeyCode::Enter {
@@ -169,3 +71,62 @@ impl Input for NotepadState {
         }
     }
 }
+
+// pub struct PopupState {
+//     pub state: State,
+// }
+
+// impl Default for PopupState {
+//     fn default() -> Self {
+//         Self {
+//             state: State {
+//                 content: vec![String::from("")],
+//                 cursor: Coordinates { x: 0, y: 0 },
+//                 title: "Enter New Result Title".to_string(),
+//             },
+//         }
+//     }
+// }
+
+// impl Input for PopupState {
+//     fn new() -> Self {
+//         Self::default()
+//     }
+
+//     fn get_state(&self) -> &State {
+//         &self.state
+//     }
+
+//     fn get_mut_state(&mut self) -> &mut State {
+//         &mut self.state
+//     }
+
+//     fn custom_key_handler(&mut self, key: KeyEvent, runtime: &Runtime) {
+//         let state = self.get_mut_state();
+//         let content = &mut state.content;
+//         let cursor = &mut state.cursor;
+//         if key.code == KeyCode::Enter {
+//             cursor.y += 1;
+//             content.insert(cursor.y, String::from(""));
+//             cursor.x = 0;
+//         }
+//     }
+
+//     fn render(&mut self, frame: &mut Frame, area: Rect, is_focused: bool) {
+//         let vertical = Layout::vertical([Constraint::Percentage(25)]).flex(Flex::Center);
+//         let horizontal = Layout::horizontal([Constraint::Percentage(50)]).flex(Flex::Center);
+//         let [area] = vertical.areas(area);
+//         let [area] = horizontal.areas(area);
+//         frame.render_widget(Clear, area);
+//     }
+// }
+
+// impl Renderable for PopupState {
+//     fn render(&mut self, frame: &mut Frame, area: Rect, is_focused: bool) {
+//         Input::render(self, frame, area, is_focused);
+//     }
+
+//     fn handle_key(&mut self, key: KeyEvent, runtime: &Runtime) {
+//         Input::handle_key(self, key, runtime);
+//     }
+// }

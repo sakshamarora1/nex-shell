@@ -1,13 +1,15 @@
 use nex_shell_core::{FocusedLayout, Runtime, NexEvent};
-use nex_shell_core::session::Adapter;
+use nex_shell_core::session::{Adapter, Renderable};
 use crossterm::event::{KeyEvent, KeyCode, KeyModifiers};
-use crate::ai_chat::results::{Renderable, Results};
-use crate::ai_chat::input::{Input, InputState, NotepadState};
+use crate::ai_chat::results::Results;
+use nex_shell_core::input::{Input};
+use crate::ai_chat::input::{InputState, NotepadState};
 
 use chrono::Utc;
 use ratatui::{Frame, prelude::{Constraint, Direction, Layout}, prelude::Rect};
 use serde_json::json;
 use reqwest::blocking::Client;
+// use std::collections::HashMap;
 
 pub fn query_ai(prompt: &str) -> reqwest::blocking::Response {
     let client = Client::new();
@@ -28,28 +30,32 @@ pub fn query_ai(prompt: &str) -> reqwest::blocking::Response {
     res
 }
 
-
 pub struct AiChat {
     // Currently focused layout
     pub focused_layout: FocusedLayout,
     // Layout components
-    pub results: Box<dyn Renderable>,
-    pub notepad: Box<dyn Input>,
-    pub input: Box<dyn Input>,
+    pub results: Results,
+    pub notepad: NotepadState,
+    pub input: InputState,
+    // Render miscellaneous components
+    // pub components: HashMap<String, Box<dyn Renderable>>,
 }
 
 impl Default for AiChat {
     fn default() -> Self {
         Self {
             focused_layout: FocusedLayout::Input,
-            results: Box::new(Results::default()),
-            notepad: Box::new(NotepadState::new()),
-            input: Box::new(InputState::new()),
+            results: Results::default(),
+            notepad: NotepadState::new(),
+            input: InputState::new(),
+            // components: HashMap::from([
+            //     ("popup".to_string(), Box::new(PopupState::default()) as Box<dyn Renderable>),
+            // ]),
         }
     }
 }
 
-impl Adapter for AiChat {
+impl Renderable for AiChat {
     // Delegate key events to the currently focused layout handler
     fn handle_key(&mut self, key: KeyEvent, runtime: &Runtime) {
         match (key.modifiers, key.code) {
@@ -68,12 +74,12 @@ impl Adapter for AiChat {
         }
         match self.focused_layout {
             FocusedLayout::Results => self.results.handle_key(key, runtime),
-            FocusedLayout::Notepad => self.notepad.handle_key(key, Some(runtime)),
-            FocusedLayout::Input => self.input.handle_key(key, Some(runtime)),
+            FocusedLayout::Notepad => self.notepad.handle_key(key, runtime),
+            FocusedLayout::Input => self.input.handle_key(key, runtime),
         }
     }
 
-    fn render(&self, frame: &mut Frame, area: Rect) {
+    fn render(&mut self, frame: &mut Frame, area: Rect, _: bool) {
         let layout = Layout::new(
             Direction::Vertical,
             [
@@ -99,23 +105,24 @@ impl Adapter for AiChat {
             frame,
             notepad_area,
             self.focused_layout == FocusedLayout::Notepad,
-            "Notepad",
         );
         self.input.render(
             frame,
             input_area,
             self.focused_layout == FocusedLayout::Input,
-            "Input",
         );
     }
+}
 
+impl Adapter for AiChat {
     fn handle_event(&mut self, event: NexEvent, runtime: &Runtime) {
+        let results = &mut self.results;
         match event {
             NexEvent::OutputLine(line) => {
-                self.results.push(line);
+                results.push(line);
             }
             NexEvent::Command(command) => {
-                self.results.push(format!("You ({}): {}", Utc::now().time().format("%H:%M:%S").to_string(), command));
+                results.push(format!("You ({}): {}", Utc::now().time().format("%H:%M:%S").to_string(), command));
                 runtime.emit(NexEvent::Execute(command));
             }
             NexEvent::Execute(command) => {
@@ -123,10 +130,10 @@ impl Adapter for AiChat {
                 match response.json::<serde_json::Value>() {
                     Ok(response) => {
                         let text = response["message"]["content"].as_str();
-                        self.results.push(format!("NexAI ({}): {}", Utc::now().time().format("%H:%M:%S").to_string(), text.unwrap_or("")));
+                        results.push(format!("NexAI ({}): {}", Utc::now().time().format("%H:%M:%S").to_string(), text.unwrap_or("")));
                     }
                     Err(e) => {
-                        self.results.push(format!("Error: {e}"));
+                        results.push(format!("Error: {e}"));
                     }
                 }
             }

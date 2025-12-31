@@ -8,8 +8,11 @@ pub struct Session {
     pub ui: Box<dyn Adapter>,
 }
 
-pub trait Adapter {
-    fn handle_key(&mut self, event: KeyEvent, runtime: &Runtime);
-    fn render(&self, frame: &mut Frame, area: Rect);
+pub trait Renderable {
+    fn render(&mut self, frame: &mut Frame, area: Rect, is_focused: bool);
+    fn handle_key(&mut self, key: KeyEvent, runtime: &Runtime);
+}
+
+pub trait Adapter: Renderable {
     fn handle_event(&mut self, event: NexEvent, runtime: &Runtime);
 }

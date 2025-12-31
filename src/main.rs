@@ -21,7 +21,7 @@ impl NexShell {
         while self.app.running {
             let event = self.runtime.event_rx.recv().unwrap();
             self.app.update(event, &self.runtime);
-            _ = terminal.draw(|frame| render(&self.app, frame));
+            _ = terminal.draw(|frame| render(&mut self.app, frame));
         }
         ratatui::restore();
     }

@@ -1,4 +1,4 @@
-use nex_shell_core::{NexEvent, Runtime};
+use nex_shell_core::{NexEvent, Runtime, Renderable};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::{Frame, prelude::Rect, style::{Color, Style}, text::Line, widgets::{Block, Paragraph, Wrap}};
 
@@ -16,12 +16,6 @@ impl ResultState {
             title,
         }
     }
-}
-
-pub trait Renderable {
-    fn render(&self, frame: &mut Frame, area: Rect, is_focused: bool);
-    fn handle_key(&mut self, key: KeyEvent, runtime: &Runtime);
-    fn push(&mut self, result: String);
 }
 
 pub struct Results {
@@ -43,7 +37,7 @@ impl Default for Results {
 }
 
 impl Renderable for Results {
-    fn render(&self, frame: &mut Frame, area: Rect, is_focused: bool) {
+    fn render(&mut self, frame: &mut Frame, area: Rect, is_focused: bool) {
         let result = &self.results[self.navigation];
         let border_style = if is_focused {
             Style::default().fg(Color::Yellow)
@@ -116,13 +110,13 @@ impl Renderable for Results {
             _ => (), // Event not handled
         }
     }
-
-    fn push(&mut self, result: String) {
-        self.results[self.navigation].lines.push(result);
-    }
 }
 
 impl Results {
+    pub fn push(&mut self, result: String) {
+        self.results[self.navigation].lines.push(result);
+    }
+
     pub fn clear(&mut self) {
         self.results[self.navigation].lines = vec![];
         self.results[self.navigation].scroll_offset = 0;

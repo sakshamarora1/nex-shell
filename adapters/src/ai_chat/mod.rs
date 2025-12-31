@@ -4,5 +4,5 @@ pub mod results;
 
 // Re-export the main adapter type
 pub use adapter::AiChat;
-pub use input::{Input, InputState, NotepadState};
-pub use results::{Renderable, Results};
+pub use input::{InputState, NotepadState};
+pub use results::Results;
